@@ -15,6 +15,11 @@
           "target": "components/dk-bezeler/dk-bezeler.tsx"
         },
         {
+          "path": "registry/dk-bezeler/dk-bezel-video.tsx",
+          "type": "registry:component",
+          "target": "components/dk-bezeler/dk-bezel-video.tsx"
+        },
+        {
           "path": "registry/dk-bezeler/dk-bezeler.css",
           "type": "registry:file",
           "target": "components/dk-bezeler/dk-bezeler.css"

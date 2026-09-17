@@ -1,25 +1,28 @@
 #!/usr/bin/env node
 /**
- * DKBezeler — bake screenshots and screen recordings into device bezel frames.
+ * DKBezeler — bake screenshots and screen recordings into a drawn device bezel.
  *
- *   dkbezeler init [device ...] [--all] [--dir bezels]     fetch Apple bezels + measure them
- *   dkbezeler measure <frame.png> [--name "…"] [--dir]     register your own frame art
- *   dkbezeler frames [--dir bezels]                        list registered frames
- *   dkbezeler check <input>                                exit 0 if it looks like a device capture
- *   dkbezeler <input …> [options]                          bake
+ *   dkbezeler <input …> [options]                       bake
+ *   dkbezeler devices                                   the phones the generator knows
+ *   dkbezeler check <input>                             exit 0 if it looks like a phone capture
+ *   dkbezeler theme --light <hex> --dark <hex>          store your page backgrounds for clips
+ *   dkbezeler measure <frame.png> [--name "…"]          register your own frame PNG (escape hatch)
+ *   dkbezeler frames                                    list registered custom frames
  *
  * Bake options:
- *   --dir <bezels>     frames dir (default ./bezels)
- *   --frame <name|png> force a frame: a registered frame's name (substring) or a PNG path
+ *   --device <id>      force a phone (see `devices`); default: the capture's own, by pixels
+ *   --frame <name|png> use a registered or ad-hoc custom frame PNG instead of the generator
  *   --out <dir>        output dir (default alongside the input)
  *   --name <base>      output base name, used verbatim (default: slugified input name)
  *   --bg-light <hex>   video corner colour, light master (default #ffffff)
  *   --bg-dark <hex>    video corner colour, dark master (default #0f1317 — pre-compensated
  *                      one step brighter than #0e1215 for the YUV420 round trip)
+ *   --dir <bezels>     where `theme` and `measure` keep their files (default ./bezels)
  *
- * Stills  → <base>-framed.png   (transparent outside the device)
- * Videos  → <base>-light.mp4 / <base>-dark.mp4 + matching .jpg posters
- *           (H.264 has no alpha, so each master gets page-matched corners)
+ * Stills  → <base>-framed.png     (transparent outside the device)
+ * Videos  → <base>-light.mp4 / <base>-dark.mp4 (+ -3x native-resolution variants) and
+ *           matching .jpg posters (H.264 has no alpha, so each master gets page-matched corners)
+ * Every bake also writes <base>-bezel.json: intrinsic pixels, the frame's corner, the phone.
  *
  * Requires ffmpeg on PATH for video input only. Stills are pure sharp.
  */
@@ -30,15 +33,14 @@ import { join, dirname, basename, extname, resolve } from 'node:path'
 import sharp from 'sharp'
 import { measureFrame, loadManifest, registerFrame, loadThemeBg, saveThemeBg } from './lib/frame.mjs'
 import { pickFrame } from './lib/pick.mjs'
-import { bakeStill, bakeVideo, DEFAULT_THEME_BG } from './lib/bake.mjs'
-import { init, SOURCES } from './lib/init.mjs'
+import { bakeStill, bakeVideo, bakeStillVector, bakeVideoVector, DEFAULT_THEME_BG } from './lib/bake.mjs'
+import { DEVICES, pickDevice, matchDevices, byId } from './lib/vector.mjs'
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|tiff?)$/i
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm)$/i
 
 // Loose portrait-capture band for `check`: phone screens are ~2.16 tall, regular
-// photos (3:4 ≈ 1.33) never fall in it. Tablets sit near 1.33 too, so check is a
-// phone heuristic; bake itself matches any registered frame by resolution/aspect.
+// photos (3:4 ≈ 1.33) never fall in it.
 const ASPECT_MIN = 1.95
 const ASPECT_MAX = 2.35
 const MIN_WIDTH = 700
@@ -91,7 +93,7 @@ function flag(args, name) {
 }
 
 function positionals(args) {
-  const takesValue = new Set(['--dir', '--frame', '--out', '--name', '--bg-light', '--bg-dark'])
+  const takesValue = new Set(['--dir', '--frame', '--device', '--out', '--name', '--bg-light', '--bg-dark'])
   return args.filter((a, i) => !a.startsWith('--') && !takesValue.has(args[i - 1]))
 }
 
@@ -100,22 +102,30 @@ const command = args[0]
 const bezelsDir = resolve(flag(args, '--dir') ?? 'bezels')
 
 if (!command) {
-  console.error('usage: dkbezeler <init|measure|frames|check|input…> — see --help')
+  console.error('usage: dkbezeler <input …> | devices | check <input> | theme | measure <png> | frames — see --help')
   process.exit(2)
 }
 
 if (command === '--help' || command === '-h') {
-  console.log(`dkbezeler init [device ...] [--dir bezels]   (no devices = the full catalog)
-dkbezeler theme --light <hex> --dark <hex> [--dir bezels]
-dkbezeler measure <frame.png> [--name "…"] [--dir bezels]
-dkbezeler frames [--dir bezels]
+  console.log(`dkbezeler <input …> [--device id] [--out dir] [--name base] [--bg-light hex] [--bg-dark hex]
+dkbezeler devices
 dkbezeler check <input>
-dkbezeler <input …> [--frame name|png] [--out dir] [--name base] [--bg-light hex] [--bg-dark hex]
+dkbezeler theme --light <hex> --dark <hex> [--dir bezels]
+dkbezeler measure <frame.png> [--name "…"] [--dir bezels]     custom frame PNGs (escape hatch)
+dkbezeler frames [--dir bezels]
+dkbezeler <input …> --frame <name|png>                           bake into a custom frame
+
+The frame is drawn for the phone that took the capture, from Apple's dimensional
+drawings: a capture's native pixel size names its phone, and where generations share a
+screen size the newest wins (--device picks another). No frame art is downloaded.
 
 Video corners must match YOUR page backgrounds (H.264 has no alpha). Set them once
-with \`dkbezeler theme\`; --bg-light/--bg-dark override per bake.
+with \`dkbezeler theme\`; --bg-light/--bg-dark override per bake.`)
+  process.exit(0)
+}
 
-devices for init: ${SOURCES.map((s) => s.key).join(', ')}`)
+if (command === 'devices') {
+  for (const d of DEVICES) console.log(`${d.id.padEnd(20)} ${d.name.padEnd(20)} ${d.screenshot.w}×${d.screenshot.h}`)
   process.exit(0)
 }
 
@@ -134,20 +144,7 @@ if (command === 'theme') {
 }
 
 if (command === 'init') {
-  const keys = args.includes('--all') ? SOURCES.map((s) => s.key) : positionals(args.slice(1))
-  await init(bezelsDir, keys).catch((e) => fail(e.message))
-  // The one onboarding moment every user hits: say what video baking will need
-  // BEFORE the first "Screen Recording.mov" fails. Informational, never fatal —
-  // stills need nothing beyond this package.
-  try {
-    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' })
-  } catch {
-    console.log(
-      'note: ffmpeg is not installed. Stills bake fine without it, but screen recordings\n' +
-      'will need it: brew install ffmpeg (macOS) or https://ffmpeg.org/download.html'
-    )
-  }
-  process.exit(0)
+  fail('`init` is gone: since 0.2 DKBezeler draws every iPhone frame itself and downloads no bezel art. Just bake: dkbezeler <input>. For a device it does not know, register your own PNG with `measure`.')
 }
 
 if (command === 'measure') {
@@ -171,7 +168,7 @@ if (command === 'measure') {
 if (command === 'frames') {
   const frames = loadManifest(bezelsDir)
   if (!frames.length) {
-    console.log(`no frames registered in ${bezelsDir} — run \`dkbezeler init\` or \`dkbezeler measure\``)
+    console.log(`no custom frames registered in ${bezelsDir} — the generator covers every iPhone since the 12 (see \`dkbezeler devices\`); register a PNG with \`dkbezeler measure\` for anything else`)
     process.exit(0)
   }
   for (const f of frames) {
@@ -197,8 +194,11 @@ if (command === 'check') {
 const inputs = positionals(args)
 if (!inputs.length) fail('nothing to bake')
 
-const frames = loadManifest(bezelsDir)
 const frameArg = flag(args, '--frame')
+const deviceArg = flag(args, '--device')
+if (frameArg && deviceArg) fail('--frame and --device are alternatives: a custom PNG, or a drawn phone')
+if (deviceArg && !byId(deviceArg)) fail(`unknown device id "${deviceArg}" — see \`dkbezeler devices\``)
+
 // Corner colour precedence: per-bake flags > `dkbezeler theme` stored pair > defaults.
 const storedBg = loadThemeBg(bezelsDir)
 const themeBg = {
@@ -212,27 +212,6 @@ for (const input of inputs) {
   const size = await mediaSize(input)
   if (!size) fail(`unsupported file type: ${input}`)
 
-  let frame, reason
-  if (frameArg && /\.png$/i.test(frameArg)) {
-    if (!existsSync(frameArg)) fail(`no such frame: ${frameArg}`)
-    const measured = await measureFrame(frameArg).catch((e) => fail(e.message))
-    frame = { name: basename(frameArg, '.png'), file: resolve(frameArg), ...measured }
-    reason = 'forced by --frame'
-  } else if (frameArg) {
-    const found = frames.find((f) => f.name.toLowerCase().includes(frameArg.toLowerCase()))
-    if (!found) fail(`no registered frame matches "${frameArg}" — see \`dkbezeler frames\``)
-    frame = found
-    reason = 'forced by --frame'
-  } else {
-    try {
-      ;({ frame, reason } = pickFrame(size, frames))
-    } catch (e) {
-      fail(e.message, 1)
-    }
-  }
-  if (!frame.file.startsWith('/')) frame = { ...frame, file: join(bezelsDir, frame.file) }
-  if (!existsSync(frame.file)) fail(`frame asset missing: ${frame.file}`)
-
   const outDir = flag(args, '--out') ?? dirname(input)
   mkdirSync(outDir, { recursive: true })
   // An explicit --name is used VERBATIM — slugifying it would strip meaningful
@@ -243,10 +222,55 @@ for (const input of inputs) {
     .replace(/^-+|-+$/g, '')
   const outBase = join(outDir, base)
 
-  console.log(`${basename(input)} (${size.w}x${size.h}) → ${frame.name} — ${reason}`)
+  // ---- custom PNG frame (escape hatch)
+  if (frameArg) {
+    const frames = loadManifest(bezelsDir)
+    let frame
+    if (/\.png$/i.test(frameArg)) {
+      if (!existsSync(frameArg)) fail(`no such frame: ${frameArg}`)
+      const measured = await measureFrame(frameArg).catch((e) => fail(e.message))
+      frame = { name: basename(frameArg, '.png'), file: resolve(frameArg), ...measured }
+    } else {
+      const found = frames.find((f) => f.name.toLowerCase().includes(frameArg.toLowerCase()))
+      if (!found) fail(`no registered frame matches "${frameArg}" — see \`dkbezeler frames\``)
+      frame = found
+      if (!frame.file.startsWith('/')) frame = { ...frame, file: join(bezelsDir, frame.file) }
+    }
+    if (!existsSync(frame.file)) fail(`frame asset missing: ${frame.file}`)
+    console.log(`${basename(input)} (${size.w}x${size.h}) → custom frame "${frame.name}"`)
+    const outputs = size.kind === 'image'
+      ? await bakeStill(input, frame, outBase)
+      : await bakeVideo(input, frame, outBase, themeBg)
+    for (const o of outputs) console.log(`  ${o}`)
+    continue
+  }
+
+  // ---- drawn frame for the capture's own phone
+  let device = deviceArg ? byId(deviceArg) : pickDevice(size.w, size.h)
+  if (!device) {
+    // No phone has that screen. If the user registered custom frames, fall back to the
+    // raster picker (aspect match); otherwise say exactly what to do.
+    const frames = loadManifest(bezelsDir)
+    if (frames.length) {
+      try {
+        const { frame, reason } = pickFrame(size, frames)
+        const f = frame.file.startsWith('/') ? frame : { ...frame, file: join(bezelsDir, frame.file) }
+        console.log(`${basename(input)} (${size.w}x${size.h}) → custom frame "${f.name}" — ${reason}`)
+        const outputs = size.kind === 'image' ? await bakeStill(input, f, outBase) : await bakeVideo(input, f, outBase, themeBg)
+        for (const o of outputs) console.log(`  ${o}`)
+        continue
+      } catch (e) {
+        fail(e.message, 1)
+      }
+    }
+    fail(`${basename(input)} (${size.w}x${size.h}) matches no phone the generator knows (see \`dkbezeler devices\`). Pass --device <id> if it is a resized capture, or register a frame PNG with \`measure\` for another device.`, 1)
+  }
+  const twins = matchDevices(size.w, size.h).filter((d) => d !== device)
+  const why = deviceArg ? 'forced by --device' : twins.length ? `by pixels; also fits ${twins.map((d) => d.name).join(', ')} — newest wins, --device to choose` : 'by pixels'
+  console.log(`${basename(input)} (${size.w}x${size.h}) → ${device.name} — ${why}`)
   const outputs = size.kind === 'image'
-    ? await bakeStill(input, frame, outBase)
-    : await bakeVideo(input, frame, outBase, themeBg)
+    ? await bakeStillVector(input, device, outBase)
+    : await bakeVideoVector(input, device, size, outBase, themeBg)
   for (const o of outputs) console.log(`  ${o}`)
   if (size.kind === 'video') {
     console.log(`  light/dark versions: render both, swap with CSS (see DKBezelVideo)`)

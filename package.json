@@ -1,7 +1,7 @@
 {
   "name": "@diklein/dkbezeler",
-  "version": "0.1.3",
-  "description": "Bake screenshots and screen recordings into device bezel frames at build time. Auto-detects the device from the capture's resolution, measures any frame PNG's screen cutout automatically, and fetches Apple's product bezels onto your machine with one command. Stills work out of the box; video input needs ffmpeg installed.",
+  "version": "0.2.0",
+  "description": "Bake screenshots and screen recordings into a drawn device bezel at build time. The frame is generated from Apple's dimensional drawings for the phone that took the capture (every iPhone since the 12), matched by the capture's pixel size; no frame art is downloaded or shipped. Stills work out of the box; video input needs ffmpeg installed.",
   "license": "MIT",
   "author": "David Klein (https://diklein.com)",
   "homepage": "https://github.com/diklein/dkbezeler",
@@ -16,17 +16,20 @@
     "LICENSE"
   ],
   "keywords": [
+    "app-store",
     "bezel",
     "device-frame",
-    "mockup",
-    "screenshot",
-    "screen-recording",
+    "dimensional-drawings",
     "iphone",
-    "app-store",
     "marketing",
-    "sharp",
+    "mockup",
+    "screen-recording",
+    "screenshot",
     "shadcn",
-    "shadcn-registry"
+    "shadcn-registry",
+    "sharp",
+    "svg",
+    "vector"
   ],
   "dependencies": {
     "sharp": "^0.34.2"

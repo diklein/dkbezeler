@@ -100,14 +100,14 @@ import { pickDevice, matchDevices, DEVICES, frameSVG, bakeLayout } from '../cli/
 import { existsSync, readFileSync } from 'node:fs'
 
 test('pickDevice names the phone by pixels, newest first', () => {
-  assert.equal(pickDevice(1206, 2622).id, 'iphone-17-pro')
+  assert.equal(pickDevice(1206, 2622).id, 'iphone-18-pro')
   assert.equal(pickDevice(1260, 2736).id, 'iphone-air')
   assert.equal(pickDevice(1179, 2556).id, 'iphone-16')
   assert.equal(pickDevice(1180, 2556).id, 'iphone-16', 'a pixel off still matches')
   assert.equal(pickDevice(1179, 2556, 'iphone-15-pro').id, 'iphone-15-pro', 'prefer picks a twin')
   assert.equal(pickDevice(1000, 1000), undefined)
   assert.ok(matchDevices(1179, 2556).length >= 3)
-  assert.equal(DEVICES.length, 26)
+  assert.equal(DEVICES.length, 28)
 })
 
 test('bakeLayout keeps the capture unscaled and the canvas even', () => {
@@ -135,7 +135,7 @@ test('bakeStillVector leaves the screen pixels untouched and the outside transpa
   const d = pickDevice(1206, 2622)
   const [out, sidecar] = await bakeStillVector(shot, d, join(dir, 'vector'))
   const meta = JSON.parse(readFileSync(sidecar, 'utf-8'))
-  assert.equal(meta.device, 'iphone-17-pro')
+  assert.equal(meta.device, 'iphone-18-pro')
   const { data, info } = await sharp(out).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   assert.deepEqual([info.width, info.height], [meta.frame.w, meta.frame.h])
   const at = (x, y) => { const o = (y * info.width + x) * 4; return [data[o], data[o + 1], data[o + 2], data[o + 3]] }

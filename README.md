@@ -23,7 +23,7 @@ npx @diklein/dkbezeler onboarding.png --out public/img
 
 ## How it picks the phone
 
-A capture's native pixel size names the phone that took it. 1206 × 2622 is an iPhone 17 Pro screen, 1260 × 2736 an iPhone Air, 1170 × 2532 an iPhone 14, and so on; `dkbezeler devices` prints the table. Where generations share a screen size (the 16, 15 Pro and 15 all shoot 1179 × 2556) the newest model wins, and `--device <id>` picks another. A capture a pixel or two off its native size, as some exports are, still matches, and loses those pixels to a whole-pixel crop rather than to resampling.
+A capture's native pixel size names the phone that took it. 1206 × 2622 is an iPhone 18 Pro screen (and a 17 Pro's; the newest wins), 1260 × 2736 an iPhone Air, 1170 × 2532 an iPhone 14, and so on; `dkbezeler devices` prints the table. Where generations share a screen size (the 16, 15 Pro and 15 all shoot 1179 × 2556) the newest model wins, and `--device <id>` picks another. A capture a pixel or two off its native size, as some exports are, still matches, and loses those pixels to a whole-pixel crop rather than to resampling.
 
 Every bake prints which phone it chose and why.
 

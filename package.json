@@ -1,6 +1,6 @@
 {
   "name": "@diklein/dkbezeler",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Bake screenshots and screen recordings into a drawn device bezel at build time. The frame is generated from Apple's dimensional drawings for the phone that took the capture (every iPhone since the 12), matched by the capture's pixel size; no frame art is downloaded or shipped. Stills work out of the box; video input needs ffmpeg installed.",
   "license": "MIT",
   "author": "David Klein (https://diklein.com)",

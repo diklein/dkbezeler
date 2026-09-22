@@ -3,6 +3,152 @@
 /** @type {import("./frame.mjs").DeviceSpec[]} */
 export const DEVICES = [
   {
+    "id": "iphone-18-pro-max",
+    "name": "iPhone 18 Pro Max",
+    "w": 77.98,
+    "h": 163.43,
+    "glassInset": 1.2000000000000028,
+    "activeInset": 2.56,
+    "corner": {
+      "extent": 19.43,
+      "points": [
+        [
+          0.04,
+          13.9
+        ],
+        [
+          0.92,
+          8.46
+        ],
+        [
+          3.8,
+          3.8
+        ],
+        [
+          8.46,
+          0.92
+        ],
+        [
+          13.9,
+          0.04
+        ]
+      ]
+    },
+    "island": {
+      "w": 15.68,
+      "h": 6.07,
+      "cy": 7.91
+    },
+    "buttonOut": 0.45,
+    "left": [
+      {
+        "y": 34.28,
+        "half": 3.45,
+        "label": "Action button"
+      },
+      {
+        "y": 48.43,
+        "half": 5.6,
+        "label": "Volume up"
+      },
+      {
+        "y": 62.63,
+        "half": 5.6,
+        "label": "Volume down"
+      }
+    ],
+    "right": [
+      {
+        "y": 55.53,
+        "half": 8.85,
+        "label": "Side button"
+      },
+      {
+        "y": 111.82,
+        "half": 8.55,
+        "label": "Camera Control",
+        "out": 0
+      }
+    ],
+    "screenshot": {
+      "w": 1320,
+      "h": 2868
+    }
+  },
+  {
+    "id": "iphone-18-pro",
+    "name": "iPhone 18 Pro",
+    "w": 71.85,
+    "h": 150.01,
+    "glassInset": 1.1999999999999957,
+    "activeInset": 2.64,
+    "corner": {
+      "extent": 19.43,
+      "points": [
+        [
+          0.04,
+          13.9
+        ],
+        [
+          0.92,
+          8.46
+        ],
+        [
+          3.8,
+          3.8
+        ],
+        [
+          8.46,
+          0.92
+        ],
+        [
+          13.9,
+          0.04
+        ]
+      ]
+    },
+    "island": {
+      "w": 15.66,
+      "h": 6.07,
+      "cy": 7.99
+    },
+    "buttonOut": 0.45,
+    "left": [
+      {
+        "y": 34.28,
+        "half": 3.45,
+        "label": "Action button"
+      },
+      {
+        "y": 48.43,
+        "half": 5.6,
+        "label": "Volume up"
+      },
+      {
+        "y": 62.63,
+        "half": 5.6,
+        "label": "Volume down"
+      }
+    ],
+    "right": [
+      {
+        "y": 55.53,
+        "half": 8.85,
+        "label": "Side button"
+      },
+      {
+        "y": 98.4,
+        "half": 8.55,
+        "label": "Camera Control",
+        "out": 0
+      }
+    ],
+    "screenshot": {
+      "w": 1206,
+      "h": 2622
+    }
+  },
+  {
     "id": "iphone-17-pro-max",
     "name": "iPhone 17 Pro Max",
     "w": 77.98,
